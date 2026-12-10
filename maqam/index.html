@@ -114,13 +114,14 @@ function pickSong(m){const list=S.filter(s=>s.m===m);used[m]=used[m]||[];let fre
 function playFrom(t,len){au.currentTime=t;stopAt=t+len;const p=au.play();if(p&&p.catch)p.catch(()=>say('<span class="err">لم يبدأ الصوت. اضغط «أعد المقطع».</span>'))}
 function tick(){if(!q)return;const p=Math.max(0,Math.min(1,(au.currentTime-q.start)/(stopAt-q.start)));$("prog").style.width=(p*100)+"%";if(au.currentTime>=stopAt){au.pause()}}
 au.addEventListener("timeupdate",tick);
-au.addEventListener("error",()=>{if(q)say('<span class="err">تعذّر تحميل المقطع من MaqamWorld (رمز '+(au.error?au.error.code:'?')+').<br>إذا فتحت الصفحة من داخل تطبيق (Claude أو واتساب أو مدير الملفات) فهو يمنع الصوت الخارجي: افتحها في متصفح Chrome أو Safari نفسه. وإلا تحقق من الاتصال ثم اضغط «أغنية جديدة».</span>')});
+au.addEventListener("error",()=>{if(q&&!q.alt)return useArchive();if(q)say('<span class="err">تعذّر تحميل المقطع من MaqamWorld ومن أرشيف الإنترنت (رمز '+(au.error?au.error.code:'?')+').<br>إذا فتحت الصفحة من داخل تطبيق (Claude أو واتساب أو مدير الملفات) فهو يمنع الصوت الخارجي: افتحها في متصفح Chrome أو Safari نفسه. وإلا تحقق من الاتصال ثم اضغط «أغنية جديدة».</span>')});
+let wait=null;function useArchive(){if(!q||q.alt)return;clearTimeout(wait);q.alt=true;say('<span class="lb">MaqamWorld لا يرد، أحمّل المقطع من أرشيف الإنترنت (archive.org)…</span>');au.src="https://web.archive.org/web/2025id_/"+q.s.u;au.load();au.play().catch(()=>{})}
 function qNew(){const pool=$("grp").value.split(",");let m;do{m=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>2&&q&&m===q.m);
  const s=pickSong(m);q={m,s,start:0};done=false;$("fb").innerHTML="";$("prog").style.width="0";
  $("opts").innerHTML=pool.map(k=>'<button data-id="'+k+'">'+N[k]+'</button>').join("");document.querySelectorAll("#opts button").forEach(b=>b.onclick=()=>pick(b));
  say('<span class="lb">جارٍ التحميل…</span>');au.src=s.u;au.load();
  const go=()=>{const d=isFinite(au.duration)?au.duration:LEN;q.start=Math.max(0,Math.random()*Math.max(0,d-LEN-1));playFrom(q.start,LEN);if(!done)say('<span class="lb">ما هذا المقام؟ يمكنك الإجابة قبل انتهاء المقطع</span>')};
- au.addEventListener("loadedmetadata",go,{once:true});au.play().catch(()=>{})}
+ au.addEventListener("loadedmetadata",()=>{clearTimeout(wait);go()},{once:true});au.play().catch(()=>{});clearTimeout(wait);wait=setTimeout(()=>{if(au.readyState<1)useArchive()},7000)}
 function pick(b){if(!q||done)return;done=true;tot++;const r=b.dataset.id===q.m;hist.push(r);per[q.m]=per[q.m]||{ok:0,tot:0};per[q.m].tot++;$("rstMsg").textContent="";
  if(r){ok++;per[q.m].ok++;b.classList.add("ok");say('<span class="ok-t">✓ صحيح، إنه '+N[q.m]+'</span>')}
  else{b.classList.add("bad");document.querySelector('#opts button[data-id="'+q.m+'"]').classList.add("ok");say('<span class="bad-t">✗ الجواب الصحيح: '+N[q.m]+'</span>')}
